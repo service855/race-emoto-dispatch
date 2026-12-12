@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: race-emoto-dispatch
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DATABASE_PATH
+        value: /var/data/dispatch.sqlite
+      - key: DATA_DIR
+        value: /var/data
+      - key: SHOPIFY_SHOP
+        value: khaxtt-hz.myshopify.com
+      - key: ENABLE_SHOPIFY_FULFILLMENT
+        value: "false"
+      - key: SENDER_NAME
+        value: Race E-Moto
+      - key: SENDER_BUSINESS_NAME
+        value: New System Developments Pty Ltd
+      - key: SENDER_EMAIL
+        value: bdm@race-emoto.com.au
+      - key: SENDER_PHONE
+        value: "0490805069"
+      - key: RETURN_ADDRESS
+        value: ""
+      - key: MYPOST_DEFAULT_SERVICE
+        value: PP
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TEAM_PASSWORD
+        sync: false
+      - key: MANAGER_PIN
+        sync: false
+      - key: SHOPIFY_ADMIN_TOKEN
+        sync: false
+      - key: MYPOST_API_KEY
+        sync: false
+      - key: MYPOST_ACCOUNT_NUMBER
+        sync: false
+    disk:
+      name: dispatch-data
+      mountPath: /var/data
+      sizeGB: 1

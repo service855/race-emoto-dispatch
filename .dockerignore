@@ -1,0 +1,9 @@
+node_modules
+data
+.git
+.env
+*.log
+test
+*.md
+!README.md
+terminals

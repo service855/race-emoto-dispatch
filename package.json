@@ -1,0 +1,14 @@
+{
+  "name": "race-emoto-dispatch",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Race E-Moto warehouse pick, pack, and dispatch board.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/dispatch.test.js"
+  }
+}
