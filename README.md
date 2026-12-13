@@ -29,7 +29,7 @@ Open http://localhost:8787
 npm test
 ```
 
-Leave `SHOPIFY_ADMIN_TOKEN` empty to use the built-in demo orders. Those orders use real Race E-Moto catalogue SKUs: Sirris forks and shocks, Race Spec foot pegs, EBMX controllers, and related parts. Customer labels are a first name and initial.
+Leave `SHOPIFY_ADMIN_TOKEN`, `SHOPIFY_CLIENT_ID`, and `SHOPIFY_CLIENT_SECRET` empty to use the built-in demo orders. Those orders use real Race E-Moto catalogue SKUs: Sirris forks and shocks, Race Spec foot pegs, EBMX controllers, and related parts. Customer labels are a first name and initial.
 
 ## Pick n Pack
 
@@ -59,10 +59,14 @@ Australia Post MyPost Business is the default carrier. `src/carriers.js` has the
 ```bash
 SHOPIFY_SHOP=khaxtt-hz.myshopify.com
 SHOPIFY_ADMIN_TOKEN=shpca_...
+SHOPIFY_CLIENT_ID=
+SHOPIFY_CLIENT_SECRET=
 ENABLE_SHOPIFY_FULFILLMENT=false
 ```
 
-The token needs permission to read orders and to write fulfillments. On startup the board pulls unfulfilled orders. The screens show the order name and a customer name. Recipient delivery fields are kept only for the MyPost Business CSV and are not printed on labels.
+Connect with a static Admin API token or with a Dev Dashboard client credentials app. When `SHOPIFY_ADMIN_TOKEN` is set, that token is used and the client id and secret are ignored. When the token is blank and `SHOPIFY_SHOP`, `SHOPIFY_CLIENT_ID`, and `SHOPIFY_CLIENT_SECRET` are all set, the board requests an Admin API access token (`grant_type=client_credentials`) and keeps it in memory. The cached token is refreshed when it is within 5 minutes of expiry. A `401` from Shopify drops that cached token, fetches another, and retries the request once. A static admin token is not retried.
+
+Leave the token, client id, and client secret empty to use the built-in demo orders. The token or the Dev Dashboard app needs permission to read orders and to write fulfillments. On startup the board pulls unfulfilled orders. The screens show the order name and a customer name. Recipient delivery fields are kept only for the MyPost Business CSV and are not printed on labels. The client secret and access token are never written to logs.
 
 `ENABLE_SHOPIFY_FULFILLMENT` defaults to `false`. **Mark fulfilled in Shopify** then returns the payload and does not call Shopify. Set it to `true` only when a live write is intended. A second fulfill for the same order returns the original result and does not create another Shopify fulfillment.
 
@@ -90,7 +94,7 @@ The app is v1.1. The legal entity is **New System Developments Pty Ltd** trading
 
 On Render, `TRUST_PROXY=true`. The session cookie is `Secure` when `COOKIE_SECURE=true` or when the proxy sends `X-Forwarded-Proto: https`.
 
-Settings includes a read-only **Go-live checklist**. The same status is `GET /api/go-live` for a signed-in dispatch manager. It reports the Shopify shop (`khaxtt-hz.myshopify.com`), whether an admin token is connected, fulfillment dry-run versus live, and MyPost Business CSV versus API mode.
+Settings includes a read-only **Go-live checklist**. The same status is `GET /api/go-live` for a signed-in dispatch manager. It reports the Shopify shop (`khaxtt-hz.myshopify.com`), whether Shopify is connected, which auth mode is active (`static`, `client_credentials`, or `none`), fulfillment dry-run versus live, and MyPost Business CSV versus API mode.
 
 Shopify custom app scopes:
 
@@ -106,7 +110,9 @@ Shopify custom app scopes:
 | `MANAGER_PIN` | Dispatch manager PIN |
 | `SESSION_SECRET` | Signs the session cookie |
 | `SHOPIFY_SHOP` | `khaxtt-hz.myshopify.com` |
-| `SHOPIFY_ADMIN_TOKEN` | Blank runs the demo catalogue |
+| `SHOPIFY_ADMIN_TOKEN` | Static Admin API token. When set, it wins over client credentials. Blank, with no client credentials, runs the demo catalogue |
+| `SHOPIFY_CLIENT_ID` | Dev Dashboard app client id. Used only when `SHOPIFY_ADMIN_TOKEN` is blank |
+| `SHOPIFY_CLIENT_SECRET` | Dev Dashboard app client secret. Paired with `SHOPIFY_CLIENT_ID` to fetch an Admin API token. Never log it |
 | `ENABLE_SHOPIFY_FULFILLMENT` | `false` is dry-run. `true` writes fulfillments and hold or serial notes |
 | `MYPOST_API_KEY` | Blank keeps MyPost in CSV mode |
 | `MYPOST_ACCOUNT_NUMBER` | MyPost Business account, when it exists |

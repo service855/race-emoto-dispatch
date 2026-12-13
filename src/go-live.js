@@ -1,3 +1,5 @@
+import { shopifyAuthMode, shopifyConfigured, shopifyShopHost } from './config.js';
+
 export const APP_VERSION = '1.1.0';
 
 export const SHOPIFY_SCOPES = [
@@ -9,7 +11,8 @@ export const SHOPIFY_SCOPES = [
 ];
 
 export function goLiveStatus(config) {
-  const shop = String(config.shop || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const shop = shopifyShopHost(config.shop);
+  const connected = shopifyConfigured(config);
   const mypostReady = Boolean(config.mypostApiKey && config.mypostAccount);
   return {
     version: APP_VERSION,
@@ -25,8 +28,9 @@ export function goLiveStatus(config) {
       shop,
       expected_shop: 'khaxtt-hz.myshopify.com',
       shop_matches: shop === 'khaxtt-hz.myshopify.com',
-      connected: Boolean(config.shopifyToken),
-      mode: config.shopifyToken ? 'live' : 'demo',
+      connected,
+      mode: connected ? 'live' : 'demo',
+      auth_mode: shopifyAuthMode(config),
       fulfillment: config.enableFulfillment ? 'live' : 'dry-run',
       scopes: SHOPIFY_SCOPES,
     },

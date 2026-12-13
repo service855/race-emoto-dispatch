@@ -24,6 +24,35 @@ export function loadEnvFile(file = '.env') {
   }
 }
 
+export function shopifyShopHost(shop) {
+  return String(shop || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+}
+
+/**
+ * static: SHOPIFY_ADMIN_TOKEN is set (wins over client credentials).
+ * client_credentials: shop plus client id and secret, and no static token.
+ * none: demo catalogue.
+ */
+export function shopifyAuthMode(config = {}) {
+  if (!shopifyShopHost(config.shop)) return 'none';
+  if (String(config.shopifyToken || '').trim()) return 'static';
+  if (String(config.shopifyClientId || '').trim() && String(config.shopifyClientSecret || '').trim()) {
+    return 'client_credentials';
+  }
+  return 'none';
+}
+
+export function shopifyConfigured(config) {
+  return shopifyAuthMode(config) !== 'none';
+}
+
+export function shopifyStartupLabel(config) {
+  const authMode = shopifyAuthMode(config);
+  if (authMode === 'client_credentials') return 'Shopify orders (client credentials)';
+  if (authMode === 'static') return 'Shopify orders (admin token)';
+  return 'demo orders';
+}
+
 export function loadConfig(env = process.env) {
   const staff = String(env.STAFF_NAMES || 'Lincoln,Alex')
     .split(',')
@@ -36,8 +65,10 @@ export function loadConfig(env = process.env) {
     teamPassword: env.TEAM_PASSWORD || 'racepack',
     managerPin: String(env.MANAGER_PIN || '2468'),
     staffNames: staff.length ? staff : ['Lincoln', 'Alex'],
-    shop: String(env.SHOPIFY_SHOP || 'khaxtt-hz.myshopify.com').replace(/^https?:\/\//, '').replace(/\/$/, ''),
-    shopifyToken: env.SHOPIFY_ADMIN_TOKEN || '',
+    shop: shopifyShopHost(env.SHOPIFY_SHOP || 'khaxtt-hz.myshopify.com'),
+    shopifyToken: String(env.SHOPIFY_ADMIN_TOKEN || '').trim(),
+    shopifyClientId: String(env.SHOPIFY_CLIENT_ID || '').trim(),
+    shopifyClientSecret: String(env.SHOPIFY_CLIENT_SECRET || '').trim(),
     shopifyApiVersion: env.SHOPIFY_API_VERSION || '2025-01',
     enableFulfillment: String(env.ENABLE_SHOPIFY_FULFILLMENT || 'false').toLowerCase() === 'true',
     returnAddress: env.RETURN_ADDRESS || '',
