@@ -1,5 +1,29 @@
 import { getCarrier } from './carriers.js';
+import { shopifyAuthMode, shopifyShopHost } from './config.js';
 import { HttpError, safeImageUrl } from './http.js';
+
+const TOKEN_REFRESH_SKEW_MS = 5 * 60 * 1000;
+
+function shopifyHttpError(kind, status) {
+  const suffix = Number.isInteger(status) ? ` (${status})` : '';
+  return new HttpError(502, `Shopify ${kind} failed${suffix}.`);
+}
+
+async function readJson(response) {
+  let text = '';
+  try {
+    text = await response.text();
+  } catch {
+    return {};
+  }
+  if (!text) return {};
+  try {
+    const data = JSON.parse(text);
+    return data && typeof data === 'object' ? data : {};
+  } catch {
+    return {};
+  }
+}
 
 /**
  * The dispatch screens only receive this reduced order.
@@ -80,28 +104,92 @@ export function buildFulfillmentPayload(order) {
   };
 }
 
-export function createShopifyClient(config, fetchImpl = globalThis.fetch) {
-  const root = `https://${config.shop}/admin/api/${config.shopifyApiVersion}`;
-  async function api(path, options = {}) {
-    const response = await fetchImpl(`${root}${path}`, {
-      ...options,
-      headers: {
-        'X-Shopify-Access-Token': config.shopifyToken,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(options.headers || {}),
-      },
+export function createShopifyClient(config, fetchImpl = globalThis.fetch, options = {}) {
+  const now = typeof options.now === 'function' ? options.now : Date.now;
+  const mode = shopifyAuthMode(config);
+  const host = shopifyShopHost(config.shop);
+  const root = `https://${host}/admin/api/${config.shopifyApiVersion || '2025-01'}`;
+  let cached = null;
+  let generation = 0;
+  let pending = null;
+
+  function tokenIsFresh(entry) {
+    return Boolean(entry) && entry.expiresAt - now() > TOKEN_REFRESH_SKEW_MS;
+  }
+
+  function invalidate() {
+    cached = null;
+    generation += 1;
+  }
+
+  async function exchange() {
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: String(config.shopifyClientId || '').trim(),
+      client_secret: String(config.shopifyClientSecret || '').trim(),
     });
-    const text = await response.text();
-    let data = {};
+    let response;
     try {
-      data = text ? JSON.parse(text) : {};
+      response = await fetchImpl(`https://${host}/admin/oauth/access_token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        body: body.toString(),
+      });
     } catch {
-      data = {};
+      // Drop the underlying error. Fetch failures can echo request details.
+      throw shopifyHttpError('token request');
     }
-    if (!response.ok) {
-      throw new HttpError(502, `Shopify request failed (${response.status}).`);
+    const data = await readJson(response);
+    const accessToken = typeof data.access_token === 'string' ? data.access_token : '';
+    const expiresIn = Number(data.expires_in);
+    const expiresAt = now() + expiresIn * 1000;
+    if (!response.ok || !accessToken || !Number.isFinite(expiresIn) || expiresIn <= 0 || !Number.isFinite(expiresAt)) {
+      throw shopifyHttpError('token request', response.status);
     }
+    return { accessToken, expiresAt };
+  }
+
+  function accessToken() {
+    if (mode === 'static') return String(config.shopifyToken || '').trim();
+    if (mode !== 'client_credentials') return Promise.reject(shopifyHttpError('request'));
+    if (tokenIsFresh(cached)) return cached.accessToken;
+    if (pending && pending.gen === generation) return pending.promise;
+    const gen = generation;
+    const promise = exchange().then((next) => {
+      if (gen === generation) cached = next;
+      return next.accessToken;
+    }).finally(() => {
+      if (pending && pending.gen === gen) pending = null;
+    });
+    pending = { gen, promise };
+    return promise;
+  }
+
+  async function api(path, requestOptions = {}, retry = true) {
+    const token = await accessToken();
+    let response;
+    try {
+      response = await fetchImpl(`${root}${path}`, {
+        ...requestOptions,
+        headers: {
+          'X-Shopify-Access-Token': token,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...(requestOptions.headers || {}),
+        },
+      });
+    } catch {
+      throw shopifyHttpError('request');
+    }
+    const data = await readJson(response);
+    if (response.status === 401 && mode === 'client_credentials' && retry) {
+      invalidate();
+      return api(path, requestOptions, false);
+    }
+    if (!response.ok) throw shopifyHttpError('request', response.status);
     return data;
   }
 

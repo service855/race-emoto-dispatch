@@ -59,7 +59,7 @@ function banners({ notice, error, settings }) {
   if (notice && NOTICES[notice]) parts.push(`<p class="ok" role="status">${escapeHtml(NOTICES[notice])}</p>`);
   if (settings?.sync_error) parts.push(`<p class="err" role="alert">${escapeHtml(settings.sync_error)}</p>`);
   if (settings?.mode === 'demo') {
-    parts.push('<p class="note">Demo catalogue. These are sample Race E-Moto orders until a Shopify admin token is connected.</p>');
+    parts.push('<p class="note">Demo catalogue. These are sample Race E-Moto orders until a Shopify admin token or Dev Dashboard client credentials are connected.</p>');
   } else if (settings?.mode === 'shopify') {
     parts.push('<p class="note">Live unfulfilled orders from Shopify.</p>');
   }

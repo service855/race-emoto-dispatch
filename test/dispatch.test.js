@@ -9,6 +9,11 @@ import { buildMyPostCsv } from '../src/carriers.js';
 import { redactShopifyOrder } from '../src/shopify.js';
 import { renderLabels } from '../src/views.js';
 
+// Ambient Shopify credentials must not flip this suite out of demo mode.
+for (const key of ['SHOPIFY_ADMIN_TOKEN', 'SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET']) {
+  delete process.env[key];
+}
+
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
@@ -70,6 +75,8 @@ describe('Race E-Moto dispatch', { concurrency: false }, () => {
       staffNames: ['Lincoln', 'Alex'],
       enableFulfillment: false,
       shopifyToken: '',
+      shopifyClientId: '',
+      shopifyClientSecret: '',
       returnAddress: '',
       senderName: 'Race E-Moto',
     });
@@ -328,6 +335,7 @@ describe('Race E-Moto dispatch', { concurrency: false }, () => {
     const blob = JSON.stringify(settings);
     assert.equal(settings.settings.fulfillment_enabled, false);
     assert.equal(settings.settings.return_address_set, false);
+    assert.equal(settings.settings.shop_connected, false);
     assert.equal(blob.includes('racepack'), false);
     assert.equal(blob.includes('2468'), false);
     assert.equal(blob.includes('SHOPIFY_ADMIN_TOKEN'), false);
@@ -557,7 +565,9 @@ describe('Race E-Moto dispatch', { concurrency: false }, () => {
     assert.equal(body.go_live.entity.legal_name, 'New System Developments Pty Ltd');
     assert.equal(body.go_live.entity.abn, '86 167 195 119');
     assert.equal(body.go_live.shopify.expected_shop, 'khaxtt-hz.myshopify.com');
+    assert.equal(body.go_live.shopify.connected, false);
     assert.equal(body.go_live.shopify.mode, 'demo');
+    assert.equal(body.go_live.shopify.auth_mode, 'none');
     assert.equal(body.go_live.shopify.fulfillment, 'dry-run');
     assert.equal(body.go_live.mypost.mode, 'csv');
     assert.equal(body.go_live.sender.return_address_set, false);
@@ -577,7 +587,10 @@ describe('Race E-Moto dispatch', { concurrency: false }, () => {
     assert.match(page, /Go-live checklist/);
     assert.match(page, /read_orders/);
     assert.match(page, /Dry-run/);
+    assert.match(page, /No admin token or client credentials/);
+    assert.match(page, /Dev Dashboard client credentials are connected/);
     assert.match(page, /ABN 86 167 195 119/);
+    assert.equal(page.includes('SHOPIFY_CLIENT_SECRET'), false);
   });
 });
 
@@ -640,6 +653,8 @@ test('enabled fulfillment writes once and then stays idempotent', async () => {
     sessionSecret: 'test-secret-live',
     enableFulfillment: true,
     shopifyToken: '',
+    shopifyClientId: '',
+    shopifyClientSecret: '',
     shopifyClient: {
       async createFulfillment() {
         calls += 1;

@@ -23,7 +23,7 @@ import {
   lodgeManifest,
 } from './actions.js';
 import { clearCookie, openSessionCookie, sealSession, sessionCookie } from './auth.js';
-import { loadConfig } from './config.js';
+import { loadConfig, shopifyConfigured } from './config.js';
 import {
   countOrders,
   getManifest,
@@ -162,8 +162,8 @@ export async function createApp(options = {}) {
     throw new Error('TEAM_PASSWORD, MANAGER_PIN, and SESSION_SECRET are required');
   }
   const db = openDatabase(config);
-  const shopify = shopifyOverride || (config.shopifyToken ? createShopifyClient(config) : null);
-  if (config.shopifyToken && shopify?.listUnfulfilled) {
+  const shopify = shopifyOverride || (shopifyConfigured(config) ? createShopifyClient(config) : null);
+  if (shopifyConfigured(config) && shopify?.listUnfulfilled) {
     try {
       const result = await syncOrders(db, config, shopify);
       if (result.upserts === 0 && countOrders(db) === 0) {

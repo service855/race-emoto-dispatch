@@ -16,6 +16,7 @@ import {
   setSetting,
   upsertShopifyOrder,
 } from './db.js';
+import { shopifyConfigured } from './config.js';
 import { goLiveStatus } from './go-live.js';
 import { buildFulfillmentPayload } from './shopify.js';
 import { assertCanShip, shopifySerialPayload } from './workflow.js';
@@ -90,10 +91,18 @@ export function readSettings(db, config) {
     sync_error: getSetting(db, 'sync_error', ''),
     sender_name: config.senderName,
     return_address_set: Boolean(String(config.returnAddress || '').trim()),
-    shop_connected: Boolean(config.shopifyToken),
+    shop_connected: shopifyConfigured(config),
     returns_url: config.returnsUrl || '',
     go_live: checklist(config),
   };
+}
+
+function shopifyConnectionDetail(status) {
+  if (status.shopify.auth_mode === 'client_credentials') {
+    return 'Dev Dashboard client credentials. Live orders.';
+  }
+  if (status.shopify.auth_mode === 'static') return 'Admin token is set. Live orders.';
+  return 'No admin token or client credentials. Demo catalogue.';
 }
 
 function checklist(config) {
@@ -111,7 +120,7 @@ function checklist(config) {
       {
         label: 'Shopify connection',
         ok: status.shopify.connected,
-        detail: status.shopify.connected ? 'Admin token is set. Live orders.' : 'No admin token. Demo catalogue.',
+        detail: shopifyConnectionDetail(status),
       },
       {
         label: 'Shopify fulfillment',
@@ -443,7 +452,7 @@ export async function fulfillOrder(db, config, shopify, orderId) {
 }
 
 export async function syncOrders(db, config, shopify) {
-  if (!config.shopifyToken || !shopify?.listUnfulfilled) {
+  if (!shopifyConfigured(config) || !shopify?.listUnfulfilled) {
     return { mode: 'demo', upserts: 0 };
   }
   try {
